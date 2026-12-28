@@ -27,8 +27,47 @@ jobs:
       - name: Build Fabric mod
         working-directory: crowdcull
         run: gradle build --no-daemon --stacktrace
+      - name: Lower Fabric Loader minimum to 0.19.3
+        working-directory: crowdcull
+        run: |
+          python3 - <<'PY'
+          import glob, json, os, tempfile, zipfile
+          jars = glob.glob('build/libs/*.jar')
+          if not jars:
+              raise SystemExit('No built JARs found')
+          patched = 0
+          for jar in jars:
+              fd, tmp = tempfile.mkstemp(suffix='.jar')
+              os.close(fd)
+              with zipfile.ZipFile(jar, 'r') as src, zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as dst:
+                  for item in src.infolist():
+                      data = src.read(item.filename)
+                      if item.filename == 'fabric.mod.json':
+                          meta = json.loads(data.decode('utf-8'))
+                          deps = meta.setdefault('depends', {})
+                          old = deps.get('fabricloader', '*')
+                          deps['fabricloader'] = '>=0.19.3'
+                          print(f"{os.path.basename(jar)}: fabricloader {old} -> >=0.19.3")
+                          data = (json.dumps(meta, indent=2) + '\\n').encode('utf-8')
+                          patched += 1
+                      dst.writestr(item, data)
+              os.replace(tmp, jar)
+          if patched != len(jars):
+              raise SystemExit(f'Expected fabric.mod.json in every JAR; patched {patched}/{len(jars)}')
+          PY
+      - name: Verify patched metadata
+        working-directory: crowdcull
+        run: |
+          python3 - <<'PY'
+          import glob, json, zipfile
+          for jar in glob.glob('build/libs/*.jar'):
+              with zipfile.ZipFile(jar) as z:
+                  meta = json.loads(z.read('fabric.mod.json'))
+              assert meta.get('depends', {}).get('fabricloader') == '>=0.19.3', (jar, meta.get('depends'))
+              print(jar, 'requires Fabric Loader', meta['depends']['fabricloader'])
+          PY
       - uses: actions/upload-artifact@v4
         with:
-          name: crowdcull-fabric
+          name: crowdcull-fabric-loader-0.19.3
           path: crowdcull/build/libs/*.jar
           if-no-files-found: error
