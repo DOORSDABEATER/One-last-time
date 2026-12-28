@@ -48,7 +48,7 @@ jobs:
                           old = deps.get('fabricloader', '*')
                           deps['fabricloader'] = '>=0.19.3'
                           print(f"{os.path.basename(jar)}: fabricloader {old} -> >=0.19.3")
-                          data = (json.dumps(meta, indent=2) + '\\n').encode('utf-8')
+                          data = (json.dumps(meta, indent=2) + '\n').encode('utf-8')
                           patched += 1
                       dst.writestr(item, data)
               os.replace(tmp, jar)
