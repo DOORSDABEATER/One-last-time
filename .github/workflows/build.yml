@@ -1,6 +1,13 @@
 name: CrowdCull build
+
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'crowdcull-full.zip'
+      - '.github/workflows/build.yml'
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,7 +21,9 @@ jobs:
         with:
           gradle-version: '9.8.0'
       - name: Extract project
-        run: unzip -q crowdcull-source.zip
+        run: unzip -q crowdcull-full.zip
+      - name: Verify project layout
+        run: test -f crowdcull/build.gradle
       - name: Build Fabric mod
         working-directory: crowdcull
         run: gradle build --no-daemon --stacktrace
